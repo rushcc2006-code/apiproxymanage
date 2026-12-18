@@ -11,6 +11,9 @@ servers:
   - url: https://dispatch.example.com
     description: 固定调度域名（多活部署）
 
+security:
+  - ApiTokenQuery: []
+
 paths:
   /v1/endpoints:
     get:
@@ -20,12 +23,6 @@ paths:
         依据工作区客户等级（一般用户 / 大客户）与专属池绑定关系，返回健康且公信 IP SSL 证书有效的直连节点有序列表，
         并签发短期 `routeToken` 用于边缘防越权校验。
       parameters:
-        - name: token
-          in: query
-          required: true
-          description: 工作区 API Token
-          schema:
-            type: string
         - name: service
           in: query
           required: false
@@ -61,6 +58,12 @@ paths:
                 $ref: "../fragments/common.yaml#/components/schemas/ErrorResponse"
 
 components:
+  securitySchemes:
+    ApiTokenQuery:
+      type: apiKey
+      in: query
+      name: token
+      description: 工作区 API Token
   schemas:
     EndpointItem:
       type: object

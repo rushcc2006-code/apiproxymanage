@@ -11,6 +11,9 @@ servers:
   - url: https://admin.example.com/api
     description: 平台管理后台 API 入口
 
+security:
+  - ConsoleSession: []
+
 paths:
   /v1/workspaces/current:
     get:
@@ -30,6 +33,7 @@ paths:
       operationId: getPublicHealthSummary
       summary: 只读公开接口健康状态查询（供文档站消费）
       tags: [Health]
+      security: []
       responses:
         "200":
           description: 接口健康摘要
@@ -261,3 +265,10 @@ paths:
             application/json:
               schema:
                 $ref: "../fragments/common.yaml#/components/schemas/EnvelopeMeta"
+
+components:
+  securitySchemes:
+    ConsoleSession:
+      type: http
+      scheme: bearer
+      description: 控制台 / 管理后台登录会话令牌（管理接口另需平台运营角色）
