@@ -1,0 +1,14 @@
+go 1.22
+
+use (
+	./adapters/ecommerce
+	./packages/go-shared
+	./services/admin-service
+	./services/auth-service
+	./services/billing-service
+	./services/catalog-service
+	./services/dispatch-api
+	./services/edge-gateway
+	./services/health-service
+	./services/payment-service
+)

@@ -1,0 +1,269 @@
+openapi: 3.1.0
+info:
+  title: API Proxy Platform - Ecommerce Data APIs (MVP Sample Domain)
+  version: 1.0.0
+  description: |
+    一期样板业务域（电商数据）标准化接口契约。
+    重要提示：业务请求禁止硬编码 IP，必须先调用 `GET /v1/endpoints` 动态获取 `baseUrl`（`https://<ip>:<port>`）与 `routeToken`。
+    扣费口径默认 `on_success`（成功才扣费）；例外接口将通过 `x-billing-mode: on_request` 显式标注。
+  x-release-id: "2026.12.16-mvp-draft"
+
+servers:
+  - url: https://{nodeIp}:{port}
+    description: 由动态发现接口 GET /v1/endpoints 下发的 HTTPS IP 直连节点（禁止硬编码）
+    variables:
+      nodeIp:
+        default: "203.0.113.10"
+        description: 动态下发的边缘节点公网 IP（配备公信 IP SSL 证书）
+      port:
+        default: "443"
+
+security:
+  - ApiTokenQuery: []
+
+paths:
+  /v1/ecommerce/products/{productId}:
+    get:
+      operationId: getEcommerceProductDetail
+      summary: 获取电商商品详情
+      tags: [Ecommerce]
+      x-billing-mode: on_success
+      x-service-group: ecommerce
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: platform
+          in: query
+          required: true
+          description: 目标电商平台标识
+          schema:
+            type: string
+            examples: ["demo_mall"]
+        - name: X-Route-Token
+          in: header
+          required: false
+          description: 发现接口签发的短期防越权签名凭证
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 商品详情响应信封
+          headers:
+            X-Node-Id:
+              schema: { type: string }
+            X-Tier:
+              schema: { type: string }
+            X-Refresh-Endpoints:
+              description: 为 true 时提示客户端主动刷新发现接口
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductDetailEnvelope"
+        "401":
+          description: API Token 缺失、无效、过期或已吊销（不扣费）
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/ErrorResponse"
+        "403":
+          description: 越权访问未授权节点池，或 routeToken 不属于当前工作区（不扣费）
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/ErrorResponse"
+        "503":
+          description: 节点已下架，响应头 X-Refresh-Endpoints=true 提示客户端刷新发现接口（不扣费）
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/ErrorResponse"
+        "429":
+          description: 触发工作区等级限流（不扣费）
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/ErrorResponse"
+
+  /v1/ecommerce/products/search:
+    get:
+      operationId: searchEcommerceProducts
+      summary: 关键词搜索电商商品列表
+      tags: [Ecommerce]
+      x-billing-mode: on_success
+      x-service-group: ecommerce
+      parameters:
+        - name: keyword
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: platform
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        "200":
+          description: 商品搜索列表响应信封
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductSearchEnvelope"
+
+  /v1/ecommerce/shops/{shopId}:
+    get:
+      operationId: getEcommerceShopInfo
+      summary: 获取电商店铺基础信息
+      tags: [Ecommerce]
+      x-billing-mode: on_success
+      x-service-group: ecommerce
+      parameters:
+        - name: shopId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: platform
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 店铺基础信息响应信封
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopInfoEnvelope"
+
+  /v1/ecommerce/products/{productId}/reviews:
+    get:
+      operationId: listEcommerceProductReviews
+      summary: 获取电商商品评价列表
+      tags: [Ecommerce]
+      x-billing-mode: on_success
+      x-service-group: ecommerce
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: platform
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        "200":
+          description: 商品评价列表响应信封
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewListEnvelope"
+
+components:
+  securitySchemes:
+    ApiTokenQuery:
+      type: apiKey
+      in: query
+      name: token
+
+  schemas:
+    ProductDetail:
+      type: object
+      required: [productId, platform, title, priceFen, currency]
+      properties:
+        productId: { type: string }
+        platform: { type: string }
+        title: { type: string }
+        priceFen:
+          type: integer
+          description: 价格（最小货币单位：分）
+        currency:
+          type: string
+          examples: ["CNY"]
+        shopId: { type: string }
+        salesCount: { type: integer }
+
+    ProductDetailEnvelope:
+      allOf:
+        - $ref: "../fragments/common.yaml#/components/schemas/EnvelopeMeta"
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: "#/components/schemas/ProductDetail"
+
+    ProductSearchEnvelope:
+      allOf:
+        - $ref: "../fragments/common.yaml#/components/schemas/EnvelopeMeta"
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [items, page, hasMore]
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/ProductDetail"
+                page: { type: integer }
+                hasMore: { type: boolean }
+
+    ShopInfoEnvelope:
+      allOf:
+        - $ref: "../fragments/common.yaml#/components/schemas/EnvelopeMeta"
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [shopId, platform, name]
+              properties:
+                shopId: { type: string }
+                platform: { type: string }
+                name: { type: string }
+                rating: { type: number }
+
+    ReviewListEnvelope:
+      allOf:
+        - $ref: "../fragments/common.yaml#/components/schemas/EnvelopeMeta"
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [items, page, hasMore]
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [reviewId, rating, content]
+                    properties:
+                      reviewId: { type: string }
+                      rating: { type: integer }
+                      content: { type: string }
+                      createdAt: { type: string, format: date-time }
+                page: { type: integer }
+                hasMore: { type: boolean }

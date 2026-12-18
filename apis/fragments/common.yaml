@@ -1,0 +1,58 @@
+# 公共 OpenAPI 3.1 Schema 与错误码片段（SSOT 复用）
+components:
+  schemas:
+    EnvelopeMeta:
+      type: object
+      required:
+        - code
+        - message
+        - requestId
+        - recordTime
+      properties:
+        code:
+          type: integer
+          description: 业务结果码，0 表示成功
+          examples: [0]
+        message:
+          type: string
+          description: 结果说明（不含上游敏感信息）
+          examples: ["ok"]
+        requestId:
+          type: string
+          description: 全局请求追踪与计费幂等 ID
+          examples: ["req_01J00000000000000000000000"]
+        recordTime:
+          type: string
+          format: date-time
+          description: 记录时间（默认 Asia/Shanghai 时区）
+          examples: ["2026-12-16T12:00:00+08:00"]
+
+    ErrorResponse:
+      allOf:
+        - $ref: "#/components/schemas/EnvelopeMeta"
+        - type: object
+          properties:
+            data:
+              type: "null"
+
+    WorkspaceTier:
+      type: string
+      enum:
+        - standard
+        - enterprise
+      description: 工作区客户等级（standard 一般用户 / enterprise 大客户）
+
+    PoolType:
+      type: string
+      enum:
+        - shared
+        - enterprise_shared
+        - dedicated
+      description: IP 节点池归属类型
+
+    BillingMode:
+      type: string
+      enum:
+        - on_success
+        - on_request
+      description: 扣费模式（默认 on_success 成功才扣；例外 on_request 须文档显式标注）

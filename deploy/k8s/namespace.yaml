@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: apiplat-control
+  labels:
+    app.kubernetes.io/part-of: api-proxy-platform
+    tier: control-plane
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: apiplat-edge
+  labels:
+    app.kubernetes.io/part-of: api-proxy-platform
+    tier: data-plane

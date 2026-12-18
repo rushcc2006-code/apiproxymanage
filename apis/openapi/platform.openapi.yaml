@@ -1,0 +1,263 @@
+openapi: 3.1.0
+info:
+  title: API Proxy Platform - Control Plane API (Dashboard & Admin)
+  version: 1.0.0
+  description: 控制面内部与控制台/管理后台核心接口骨架（M1–M3 逐步补全）。
+  x-release-id: "2026.12.16-mvp-draft"
+
+servers:
+  - url: https://dashboard.example.com/api
+    description: 开发者控制台 API 入口
+  - url: https://admin.example.com/api
+    description: 平台管理后台 API 入口
+
+paths:
+  /v1/workspaces/current:
+    get:
+      operationId: getCurrentWorkspace
+      summary: 获取当前工作区余额、等级与节点池概览
+      tags: [Dashboard]
+      responses:
+        "200":
+          description: 工作区概览
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/EnvelopeMeta"
+
+  /v1/health/public:
+    get:
+      operationId: getPublicHealthSummary
+      summary: 只读公开接口健康状态查询（供文档站消费）
+      tags: [Health]
+      responses:
+        "200":
+          description: 接口健康摘要
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/EnvelopeMeta"
+
+  /v1/workspaces/{workspaceId}/tokens:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      operationId: listApiTokens
+      summary: 列出工作区 API Token（仅返回末 4 位 suffix，不含明文）
+      tags: [Auth]
+      responses:
+        "200":
+          description: Token 列表
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/EnvelopeMeta"
+    post:
+      operationId: createApiToken
+      summary: 创建 API Token（明文仅在本次响应返回一次，服务端只存哈希）
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  maxLength: 64
+                remark:
+                  type: string
+                expiresAt:
+                  type: string
+                  format: date-time
+      responses:
+        "200":
+          description: 创建成功，data.token 为明文
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/EnvelopeMeta"
+
+  /v1/workspaces/{workspaceId}/tokens/{tokenId}/revoke:
+    post:
+      operationId: revokeApiToken
+      summary: 吊销 API Token（幂等，立即在发现接口与边缘节点失效）
+      tags: [Auth]
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: 吊销成功
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/EnvelopeMeta"
+
+  /v1/workspaces/{workspaceId}/tokens/{tokenId}/rotate:
+    post:
+      operationId: rotateApiToken
+      summary: 轮换 API Token（同一事务内吊销旧 Token 并签发同名新 Token）
+      tags: [Auth]
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: 轮换成功，data.token 为新明文
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/EnvelopeMeta"
+        "409":
+          description: Token 已被吊销，无法轮换
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/ErrorResponse"
+
+  /v1/admin/ip-pools:
+    get:
+      operationId: listIpPools
+      summary: 列出 IP 节点池（含节点数与健康数）
+      tags: [Admin]
+      responses:
+        "200":
+          description: IP 池列表
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/EnvelopeMeta"
+    post:
+      operationId: createIpPool
+      summary: 创建 IP 节点池（shared / enterprise_shared / dedicated）
+      tags: [Admin]
+      responses:
+        "200":
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/EnvelopeMeta"
+
+  /v1/admin/ip-nodes:
+    get:
+      operationId: listIpNodes
+      summary: 列出 IP 节点（可按 poolId 过滤）
+      tags: [Admin]
+      responses:
+        "200":
+          description: IP 节点列表
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/EnvelopeMeta"
+    post:
+      operationId: createIpNode
+      summary: 新增 IP 节点（无效证书禁止直接上架）
+      tags: [Admin]
+      responses:
+        "200":
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/EnvelopeMeta"
+
+  /v1/admin/ip-nodes/{id}:
+    patch:
+      operationId: updateIpNode
+      summary: 更新节点启用状态 / 健康 / 证书 / 权重（上架需有效证书）
+      tags: [Admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/EnvelopeMeta"
+
+  /v1/admin/workspaces:
+    get:
+      operationId: listWorkspaces
+      summary: 检索工作区（等级、折扣、专属池、余额）
+      tags: [Admin]
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 工作区列表
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/EnvelopeMeta"
+
+  /v1/admin/workspaces/{workspaceId}/tier:
+    put:
+      operationId: updateWorkspaceTier
+      summary: 管理后台人工调整工作区等级、有效期、合同折扣与专属池绑定
+      tags: [Admin]
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tier, discountBps]
+              properties:
+                tier:
+                  $ref: "../fragments/common.yaml#/components/schemas/WorkspaceTier"
+                discountBps:
+                  type: integer
+                  minimum: 1
+                  maximum: 10000
+                expiresAt:
+                  type: string
+                  format: date-time
+                dedicatedPoolId:
+                  type: integer
+      responses:
+        "200":
+          description: 调整成功并写入审计日志
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/EnvelopeMeta"

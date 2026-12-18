@@ -1,0 +1,12 @@
+# API Proxy Platform
+> Dynamic HTTPS IP discovery and tiered data API proxy platform.
+
+## OpenAPI 3.1 Specs
+- Discovery API: /openapi/dispatch.openapi.yaml
+- Ecommerce Data APIs (MVP): /openapi/ecommerce.openapi.yaml
+
+## Guides
+- Dynamic IP Discovery (zh): /guide/dynamic-ip
+- Dynamic IP Discovery (en): /en/guide/dynamic-ip
+- Product Roadmap (zh): /roadmap
+- Product Roadmap (en): /en/roadmap

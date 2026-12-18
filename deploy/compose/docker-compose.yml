@@ -1,0 +1,57 @@
+name: apiplat-local
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: apiplat-postgres
+    environment:
+      POSTGRES_USER: apiplat
+      POSTGRES_PASSWORD: apiplat_dev
+      POSTGRES_DB: apiplat
+      TZ: Asia/Shanghai
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      # 仅挂载 .up.sql，避免 *.down.sql 在首次初始化时误执行
+      - ../../migrations/000001_init.up.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+      - ../../migrations/000002_seed_dev.up.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U apiplat -d apiplat"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: apiplat-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  nats:
+    image: nats:2.10-alpine
+    container_name: apiplat-nats
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    volumes:
+      - nats_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8222/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pg_data:
+  redis_data:
+  nats_data:

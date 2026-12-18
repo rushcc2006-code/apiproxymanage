@@ -1,0 +1,140 @@
+openapi: 3.1.0
+info:
+  title: API Proxy Platform - Dynamic Endpoint Discovery API
+  version: 1.0.0
+  description: |
+    固定域名动态 HTTPS IP 端点发现接口（阶段一）。
+    客户端在 TTL 内缓存并使用下发的 `https://<ip>:<port>` 节点，禁止硬编码业务 IP。
+  x-release-id: "2026.12.16-mvp-draft"
+
+servers:
+  - url: https://dispatch.example.com
+    description: 固定调度域名（多活部署）
+
+paths:
+  /v1/endpoints:
+    get:
+      operationId: resolveEndpoints
+      summary: 动态获取可用 HTTPS IP 业务接入节点
+      description: |
+        依据工作区客户等级（一般用户 / 大客户）与专属池绑定关系，返回健康且公信 IP SSL 证书有效的直连节点有序列表，
+        并签发短期 `routeToken` 用于边缘防越权校验。
+      parameters:
+        - name: token
+          in: query
+          required: true
+          description: 工作区 API Token
+          schema:
+            type: string
+        - name: service
+          in: query
+          required: false
+          description: 业务域/接口组（如 ecommerce）
+          schema:
+            type: string
+            examples: ["ecommerce"]
+        - name: region
+          in: query
+          required: false
+          description: 期望就近区域（如 cn-east / cn-south）
+          schema:
+            type: string
+            examples: ["cn-east"]
+      responses:
+        "200":
+          description: 返回健康可用节点列表与 TTL 策略
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscoveryEnvelope"
+        "401":
+          description: Token 无效、已过期或已吊销
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/ErrorResponse"
+        "429":
+          description: 发现接口触发限频（客户端须执行退避重试）
+          content:
+            application/json:
+              schema:
+                $ref: "../fragments/common.yaml#/components/schemas/ErrorResponse"
+
+components:
+  schemas:
+    EndpointItem:
+      type: object
+      required:
+        - nodeId
+        - ip
+        - port
+        - protocol
+        - baseUrl
+        - weight
+        - region
+        - poolType
+      properties:
+        nodeId:
+          type: string
+          examples: ["node-east-01"]
+        ip:
+          type: string
+          format: ipv4
+          examples: ["203.0.113.10"]
+        port:
+          type: integer
+          examples: [443]
+        protocol:
+          type: string
+          const: https
+        baseUrl:
+          type: string
+          format: uri
+          examples: ["https://203.0.113.10:443"]
+        weight:
+          type: integer
+          minimum: 1
+          examples: [100]
+        region:
+          type: string
+          examples: ["cn-east"]
+        poolType:
+          $ref: "../fragments/common.yaml#/components/schemas/PoolType"
+
+    DiscoveryData:
+      type: object
+      required:
+        - tier
+        - ttlSeconds
+        - refreshAfter
+        - routeToken
+        - endpoints
+      properties:
+        tier:
+          $ref: "../fragments/common.yaml#/components/schemas/WorkspaceTier"
+        ttlSeconds:
+          type: integer
+          minimum: 60
+          maximum: 300
+          description: 默认分钟级 TTL（大客户可独立配置）
+          examples: [120]
+        refreshAfter:
+          type: integer
+          description: 建议客户端提前刷新的秒数
+          examples: [90]
+        routeToken:
+          type: string
+          description: 短期签名凭证（绑定 workspaceId / poolId / tier / exp）
+        endpoints:
+          type: array
+          items:
+            $ref: "#/components/schemas/EndpointItem"
+
+    DiscoveryEnvelope:
+      allOf:
+        - $ref: "../fragments/common.yaml#/components/schemas/EnvelopeMeta"
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: "#/components/schemas/DiscoveryData"

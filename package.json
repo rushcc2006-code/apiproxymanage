@@ -1,0 +1,25 @@
+{
+  "name": "api-proxy-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "API Proxy & Data Interface Platform Monorepo",
+  "workspaces": [
+    "packages/web-shared",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:docs": "npm run dev --workspace=@apiplat/docs-site",
+    "build:docs": "npm run build --workspace=@apiplat/docs-site",
+    "dev:dashboard": "npm run dev --workspace=@apiplat/dashboard",
+    "build:dashboard": "npm run build --workspace=@apiplat/dashboard",
+    "dev:admin": "npm run dev --workspace=@apiplat/admin",
+    "build:admin": "npm run build --workspace=@apiplat/admin",
+    "build:web": "npm run build --workspaces --if-present",
+    "typecheck:web": "npm run typecheck --workspaces --if-present",
+    "verify:scaffold": "bash scripts/verify-scaffold.sh"
+  },
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  }
+}
